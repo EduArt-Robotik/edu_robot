@@ -21,6 +21,17 @@ target_link_libraries(eduard-ethernet-gateway-bot
 )
 set(BUILT_NODES ${BUILT_NODES} "eduard-ethernet-gateway-bot")
 
+### Eduard V3 Ethernet Gateway
+add_executable(eduard-v3-ethernet-gateway-bot
+  eduard_v3_ethernet_gateway_bot_node.cpp
+)
+target_link_libraries(eduard-v3-ethernet-gateway-bot
+  eduart-ethernet-gateway
+  eduart-bot
+  rclcpp::rclcpp
+)
+set(BUILT_NODES ${BUILT_NODES} "eduard-v3-ethernet-gateway-bot")
+
 ### Universal Ehternet Gateway Bot
 add_executable(universal-ethernet-gateway-bot
   universal_ethernet_gateway_bot_node.cpp

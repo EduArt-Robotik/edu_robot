@@ -10,7 +10,16 @@
 #include "edu_robot/hardware/ethernet_gateway/motor_controller_hardware.hpp"
 
 #include <cstdint>
+#include <vector>
+
+// Forward declaration for sensorring type
+namespace eduart {
+namespace sensorring {
+namespace manager { class MeasurementManager; }
+}
+}
 #include <memory>
+#include <rclcpp/node.hpp>
 #include <string>
 
 namespace eduart {
@@ -27,6 +36,10 @@ public:
   ~HardwareComponentFactory() override = default;
 
   HardwareComponentFactory& addLighting(const std::string& lighting_name);
+  HardwareComponentFactory& addLighting();
+  HardwareComponentFactory& addSensorRing(
+    const std::string& sensor_name, const std::vector<std::string>& left_sensor_names,
+    const std::vector<std::string>& right_sensor_names, rclcpp::Node& ros_node);
   HardwareComponentFactory& addMotorController(
     const std::string& controller_name, const MotorControllerHardware<2>::Parameter& parameter);
   HardwareComponentFactory& addSingleChannelMotorController(
@@ -34,8 +47,11 @@ public:
   HardwareComponentFactory& addRangeSensor(const std::string& sensor_name, const std::uint8_t id);
   HardwareComponentFactory& addImuSensor(const std::string& sensor_name);
 
-private:
+protected:
   std::shared_ptr<EthernetGatewayShield> _shield;
+
+  // Populated by addSensorRing(); consumed by addLighting().
+  std::shared_ptr<sensorring::manager::MeasurementManager> _measurement_manager;
 };
 
 } // end namespace ethernet

@@ -16,6 +16,7 @@ target_link_libraries(eduart-ethernet-gateway
   # eduart-robot-flex-bot
   eduart-robot
   eduart-hardware
+  eduart-hardware-can
 )
 target_compile_features(eduart-ethernet-gateway PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
 target_include_directories(eduart-ethernet-gateway PUBLIC

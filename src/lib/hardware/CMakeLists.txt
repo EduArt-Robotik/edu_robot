@@ -15,10 +15,10 @@ target_include_directories(eduart-hardware PUBLIC
 list(APPEND BUILT_LIBRARIES eduart-hardware)
 
 # Including Subdirectories
+add_subdirectory(can_gateway)
 add_subdirectory(ethernet_gateway)
 add_subdirectory(iot_shield)
 add_subdirectory(igus)
-add_subdirectory(can_gateway)
 
 # Populating Built Libraries
 set(BUILT_LIBRARIES ${BUILT_LIBRARIES} PARENT_SCOPE)
