@@ -1,9 +1,16 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 3.10)
 project(edu_robot)
+
+if (POLICY CMP0167)
+    cmake_policy(SET CMP0167 OLD)
+endif ()
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic -std=c++1z)# -O2)
 endif()
+
+# Add additional cmake modules
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 ## Dependencies
 # find dependencies
@@ -24,6 +31,7 @@ find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(diagnostic_updater REQUIRED)
 find_package(Eigen3 REQUIRED NO_MODULE)
+find_package(sensorring)
 
 # MRAA library
 if(EXISTS "/usr/local/include/mraa/common.hpp")
@@ -36,7 +44,7 @@ else()
 endif()
 
 # pigpio
-if (EXISTS "/usr/include/gpiod.hpp")
+if (EXISTS "/usr/include/lgpio.h")
   message(STATUS "Found libgpiod. Enable gpio hardware support for raspberry.")
   set(HAVE_GPIOD "TRUE")
 else()
@@ -83,6 +91,9 @@ endif()
 # Building Nodes
 add_subdirectory(src/node)
 
+# Building Tools
+add_subdirectory(src/tools)
+
 ## Installing of Content
 install(
   DIRECTORY include/
@@ -107,6 +118,12 @@ install(
   RUNTIME DESTINATION lib/${PROJECT_NAME}
   INCLUDES DESTINATION include
 )
+message(STATUS "Tools: ${BUILT_TOOLS}")
+install(
+  TARGETS
+    ${BUILT_TOOLS}
+  RUNTIME DESTINATION lib/${PROJECT_NAME}
+)
 message(STATUS "Libraries: ${BUILT_LIBRARIES}")
 install(
   TARGETS
@@ -120,6 +137,8 @@ install(
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
+  find_package(ament_cmake_gtest REQUIRED)
+  find_package(Catch2 REQUIRED) 
   # the following line skips the linter which checks for copyrights
   # comment the line when a copyright and license is added to all source files
   set(ament_cmake_copyright_FOUND TRUE)
@@ -128,6 +147,17 @@ if(BUILD_TESTING)
   # a copyright and license is added to all source files
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  # todo: move add subdirectory down to a CMakeLists in test or something
+  add_subdirectory(src/test/sub_system)
+  add_subdirectory(src/test/unit_test)
+
+  install(
+    TARGETS
+      sub_system_test_can_motor_controller
+      test_angle
+    RUNTIME DESTINATION bin    
+  )
 endif()
 
 ament_export_include_directories(
@@ -152,6 +182,11 @@ ament_export_dependencies(
   hardware_interface
   pluginlib
 )
+if(TARGET sensorring::sensorring)
+  ament_export_dependencies(
+    sensorring
+  )
+endif()
 ament_export_targets(
   export_${PROJECT_NAME}
 )

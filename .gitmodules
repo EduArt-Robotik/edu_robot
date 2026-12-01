@@ -1,0 +1,3 @@
+[submodule "external/edu_lib_sensorring"]
+	path = external/edu_lib_sensorring
+	url = https://github.com/EduArt-Robotik/edu_lib_sensorring.git

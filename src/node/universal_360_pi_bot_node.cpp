@@ -15,7 +15,6 @@
 using eduart::robot::bot::UniversalBot;
 using eduart::robot::hardware::can_gateway::CanGatewayShield;
 using eduart::robot::hardware::can_gateway::HardwareComponentFactory;
-using eduart::robot::hardware::can_gateway::SensorTofRingHardware;
 using eduart::robot::hardware::can_gateway::MotorControllerHardware;
 
 class CanGatewayUniversalBot : public UniversalBot
@@ -42,7 +41,7 @@ public:
     }
 
     // IMU Sensor
-    factory.addImuSensor("imu", 0x381);
+    factory.addImuSensor("imu", 0x381, 0x301);
 
     // Pointcloud Sensor
     // auto point_cloud_parameter = SensorTofHardware::get_parameter(
@@ -58,7 +57,7 @@ public:
 
     // Initialize
     initialize(factory);
-    shield->registerComponentInput(_detect_charging_component);
+    shield->output("system.voltage")->connect(_detect_charging_component->input("voltage"));
     _mode_state_machine.switchToMode(eduart::robot::RobotMode::INACTIVE);
   }
 };
