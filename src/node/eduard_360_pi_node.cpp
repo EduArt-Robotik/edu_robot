@@ -56,7 +56,7 @@ public:
     factory.addLighting();
 
     // IMU Sensor
-    factory.addImuSensor("imu", 0x381);
+    factory.addImuSensor("imu", 0x381, 0x301);
 
     // Initialize using created factory
     initialize(factory);
@@ -70,6 +70,8 @@ public:
     });
     shield->output("event")->connect(shutting_downer->input("event"));
     _processing_components.push_back(shutting_downer);
+
+    shield->output("event")->connect(input("event"));
 
     // Switch to inactive mode (default)
     _mode_state_machine.switchToMode(eduart::robot::RobotMode::INACTIVE);

@@ -67,7 +67,11 @@ struct PROTOCOL {
       static constexpr Byte VOLTAGE = 0x02;
     };
     struct COMMAND {
-      static constexpr Byte SHUTDOWN = 0xFC; // Command to initiate shutdown sequence
+      static constexpr Byte SHUTDOWN     = 0xFC; // Command to initiate shutdown sequence
+      static constexpr Byte GET_FIRMWARE = 0x03; // Request firmware version
+      static constexpr Byte GET_HARDWARE = 0x04; // Request hardware version
+
+      static constexpr Byte RESPONSE_POWER_MANAGEMENT = 0xa2;
     };
   };
   struct LIGHTING {
@@ -83,6 +87,15 @@ struct PROTOCOL {
       static constexpr Byte ROTATION    = 9; // Rotating light
       static constexpr Byte RUNNING     = 10;// Running light
       static constexpr Byte DISTANCE    = 11;// Indicate distance by color
+    };
+  };
+  struct CAN_GATEWAY_SHIELD {
+    struct COMMAND {
+      static constexpr Byte SET_IMU_FUSION      = 0x01; // Command to enable/disable IMU fusion
+      static constexpr Byte SET_IMU_ORIENTATION = 0x02; // Command to set IMU orientation
+
+      static constexpr Byte GET_FIRMWARE   = 0xFB; // Request firmware version
+      static constexpr Byte GET_PRODUCT_ID = 0xFE; // Request product id
     };
   };
 };

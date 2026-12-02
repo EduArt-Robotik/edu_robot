@@ -54,6 +54,7 @@ class Lighting;
  *        class has to implement a hardware driver that is used for hardware abstraction.
  */
 class Robot : public rclcpp::Node
+            , public processing::ProcessingComponent
 {
 protected:
   Robot(const std::string& robot_name, std::unique_ptr<HardwareRobotInterface> hardware_interface, const std::string& ns = "");
@@ -84,6 +85,12 @@ protected:
    * \param factory Hardware component factory that must provided hardware interfaces.
    */
   virtual void initialize(eduart::robot::HardwareComponentFactory& factory) = 0;
+  /**
+   * \brief Set the lighting for the given robot mode.
+   *
+   * \param mode The robot mode.
+   */
+  virtual void setLightingForMode(const RobotMode mode);  
   /**
    * \brief Callback used to process received twist messages by passing it to the hardware abstraction layer.
    *
@@ -157,6 +164,7 @@ protected:
 
   // Mode  
   StateMachine _mode_state_machine;
+  bool _emergency_stop_pressed = false;
 
   // Mounted components that are controlled by the hardware interface.
   std::map<std::string, std::shared_ptr<Lighting>> _lightings;
@@ -167,7 +175,6 @@ private:
   void processStatusReport();
   void processTfPublishing();
   void process();
-  void setLightingForMode(const RobotMode mode);
   void remapTwistSubscription(const std::string& new_topic_name);
   void configureStateMachine();
 
