@@ -12,6 +12,7 @@
 #include <tf2/LinearMath/Transform.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
+#include <array>
 #include <string>
 
 namespace eduart {
@@ -36,6 +37,7 @@ public:
   
   geometry_msgs::msg::TransformStamped getTransformMsg(const rclcpp::Time stamp) const;
   static tf2::Transform get_transform_from_parameter(const std::string& sensor_name, rclcpp::Node& ros_node);
+  static tf2::Transform get_transform_from_parameter(const std::string& sensor_name, rclcpp::Node& ros_node, std::array<double, 3>& rpy_radians);
 
 private:
   std::string _name;

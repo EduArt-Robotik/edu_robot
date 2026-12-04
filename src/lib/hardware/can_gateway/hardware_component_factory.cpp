@@ -120,16 +120,15 @@ HardwareComponentFactory& HardwareComponentFactory::addSensorRing(
                                    const std::vector<std::string>& board_names, sensorring::board::Orientation orientation) {
     factory.addInterface(sensorring::com::SocketCanParams(can_interface));
     for (const auto& board_name : board_names) {
-      const tf2::Transform tf = Sensor::get_transform_from_parameter(prefix + '.' + board_name, ros_node);
+      std::array<double, 3> rpy_radians;
+      const tf2::Transform tf = Sensor::get_transform_from_parameter(prefix + '.' + board_name, ros_node, rpy_radians);
       all_transforms.push_back(tf);
-
-      tf2::Matrix3x3 rot_matrix(tf.getRotation());
-      double roll, pitch, yaw;
-      rot_matrix.getRPY(roll, pitch, yaw);
 
       sensorring::board::SensorBoardParams board;
       board.orientation = orientation;
       board.translation = { tf.getOrigin().x(), tf.getOrigin().y(), tf.getOrigin().z() };
+
+      const auto [roll, pitch, yaw] = rpy_radians;
       board.rotation = {sensorring::math::radiansToDegrees(roll),
                         sensorring::math::radiansToDegrees(pitch),
                         sensorring::math::radiansToDegrees(yaw)};

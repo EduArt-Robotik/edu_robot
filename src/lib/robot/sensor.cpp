@@ -5,6 +5,12 @@ namespace robot {
 
 tf2::Transform Sensor::get_transform_from_parameter(const std::string& sensor_name, rclcpp::Node& ros_node)
 {
+  std::array<double, 3> rpy_radians;
+  return get_transform_from_parameter(sensor_name, ros_node, rpy_radians);
+}
+
+tf2::Transform Sensor::get_transform_from_parameter(const std::string& sensor_name, rclcpp::Node& ros_node, std::array<double, 3>& rpy_radians)
+{
   ros_node.declare_parameter<float>(sensor_name + ".transform.translation.x", 0.0f);
   ros_node.declare_parameter<float>(sensor_name + ".transform.translation.y", 0.0f);
   ros_node.declare_parameter<float>(sensor_name + ".transform.translation.z", 0.0f);
@@ -15,9 +21,10 @@ tf2::Transform Sensor::get_transform_from_parameter(const std::string& sensor_na
   const float x = ros_node.get_parameter(sensor_name + ".transform.translation.x").as_double();
   const float y = ros_node.get_parameter(sensor_name + ".transform.translation.y").as_double();
   const float z = ros_node.get_parameter(sensor_name + ".transform.translation.z").as_double();
-  const float roll = ros_node.get_parameter(sensor_name + ".transform.orientation.roll").as_double();
-  const float pitch = ros_node.get_parameter(sensor_name + ".transform.orientation.pitch").as_double();
-  const float yaw = ros_node.get_parameter(sensor_name + ".transform.orientation.yaw").as_double();
+  const double roll = ros_node.get_parameter(sensor_name + ".transform.orientation.roll").as_double();
+  const double pitch = ros_node.get_parameter(sensor_name + ".transform.orientation.pitch").as_double();
+  const double yaw = ros_node.get_parameter(sensor_name + ".transform.orientation.yaw").as_double();
+  rpy_radians = {roll, pitch, yaw};
 
   tf2::Vector3 translation(x, y, z);
   tf2::Quaternion orientation;
