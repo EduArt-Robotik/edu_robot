@@ -40,7 +40,7 @@ void LightingHardwareManager::processSetValue(
     light_mode = LightMode::Off;
     break;
   case Mode::DIM:
-    light_mode = LightMode::FixedColor;
+    light_mode = LightMode::Dimmed;
     break;
   case Mode::FLASH:
     if (zone_name == "left_side") {
