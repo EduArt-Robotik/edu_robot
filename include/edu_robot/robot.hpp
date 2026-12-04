@@ -31,7 +31,7 @@
 #include <rclcpp/service.hpp>
 #include <rclcpp/subscription.hpp>
 #include <rclcpp/timer.hpp>
-#include <tf2_ros/transform_broadcaster.h>
+#include <tf2_ros/transform_broadcaster.hpp>
 
 #include <std_msgs/msg/float32_multi_array.hpp>
 #include <geometry_msgs/msg/twist.hpp>
@@ -54,6 +54,7 @@ class Lighting;
  *        class has to implement a hardware driver that is used for hardware abstraction.
  */
 class Robot : public rclcpp::Node
+            , public processing::ProcessingComponent
 {
 protected:
   Robot(const std::string& robot_name, std::unique_ptr<HardwareRobotInterface> hardware_interface, const std::string& ns = "");
@@ -84,6 +85,12 @@ protected:
    * \param factory Hardware component factory that must provided hardware interfaces.
    */
   virtual void initialize(eduart::robot::HardwareComponentFactory& factory) = 0;
+  /**
+   * \brief Set the lighting for the given robot mode.
+   *
+   * \param mode The robot mode.
+   */
+  virtual void setLightingForMode(const RobotMode mode);  
   /**
    * \brief Callback used to process received twist messages by passing it to the hardware abstraction layer.
    *
@@ -147,15 +154,17 @@ protected:
   Eigen::MatrixXf _inverse_kinematic_matrix;
 
   // Processing Components
+  std::vector<std::shared_ptr<processing::ProcessingComponent>> _processing_components;
+  std::shared_ptr<processing::OdometryEstimator> _odometry_component;
   std::shared_ptr<processing::CollisionAvoidance> _collision_avoidance_component;
   std::shared_ptr<processing::DetectCharging> _detect_charging_component;
-  std::shared_ptr<processing::OdometryEstimator> _odometry_component;
 
   // Event
   std::shared_ptr<action::ActionManager> _action_manager;
 
   // Mode  
   StateMachine _mode_state_machine;
+  bool _emergency_stop_pressed = false;
 
   // Mounted components that are controlled by the hardware interface.
   std::map<std::string, std::shared_ptr<Lighting>> _lightings;
@@ -165,8 +174,7 @@ protected:
 private:
   void processStatusReport();
   void processTfPublishing();
-  void processWatchDogBarking();
-  void setLightingForMode(const RobotMode mode);
+  void process();
   void remapTwistSubscription(const std::string& new_topic_name);
   void configureStateMachine();
 
@@ -189,7 +197,7 @@ private:
   // Timer used for synchronous processing
   std::shared_ptr<rclcpp::TimerBase> _timer_status_report; 
   std::shared_ptr<rclcpp::TimerBase> _timer_tf_publishing;
-  std::shared_ptr<rclcpp::TimerBase> _timer_watch_dog;
+  std::shared_ptr<rclcpp::TimerBase> _timer_process;
   std::shared_ptr<rclcpp::TimerBase> _timer_odometry;
 };
 

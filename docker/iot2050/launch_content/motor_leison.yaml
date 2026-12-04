@@ -1,0 +1,66 @@
+/**:
+  ros__parameters:
+    # Motor
+    motor_a:
+      max_rpm: 80.0
+      gear_ratio: 100.0
+      inverted: true
+      closed_loop: true
+      pid:
+        kd: 0.0
+        ki: 15.0
+        kp: 0.5
+      encoder:
+        inverted: true
+        # encoder ticks per revolution
+        # --> positive and negative edges are counted + two channels
+        # --> encoder ratio is 4 times the number of ticks per revolution
+        ratio: 2048.0 # 512 ticks per revolution
+
+    motor_b:
+      max_rpm: 80.0
+      gear_ratio: 100.0
+      inverted: true
+      closed_loop: true
+      pid:
+        kd: 0.0
+        ki: 15.0
+        kp: 0.5
+      encoder:
+        inverted: true
+        # encoder ticks per revolution
+        # --> positive and negative edges are counted + two channels
+        # --> encoder ratio is 4 times the number of ticks per revolution
+        ratio: 2048.0 # 512 ticks per revolution
+
+    motor_c:
+      max_rpm: 80.0
+      gear_ratio: 100.0
+      inverted: true
+      closed_loop: true
+      pid:
+        kd: 0.0
+        ki: 15.0
+        kp: 0.5
+      encoder:
+        inverted: true
+        # encoder ticks per revolution
+        # --> positive and negative edges are counted + two channels
+        # --> encoder ratio is 4 times the number of ticks per revolution
+        ratio: 2048.0 # 512 ticks per revolution
+
+    motor_d:
+      max_rpm: 80.0
+      gear_ratio: 100.0
+      inverted: true
+      closed_loop: true
+      pid:
+        kd: 0.0
+        ki: 15.0
+        kp: 0.5
+      encoder:
+        inverted: true
+        # encoder ticks per revolution
+        # --> positive and negative edges are counted + two channels
+        # --> encoder ratio is 4 times the number of ticks per revolution
+        ratio: 2048.0 # 512 ticks per revolution

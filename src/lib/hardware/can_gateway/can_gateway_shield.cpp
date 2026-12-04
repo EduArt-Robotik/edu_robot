@@ -1,10 +1,15 @@
 #include "edu_robot/hardware/can_gateway/can_gateway_shield.hpp"
-#include "edu_robot/executer.hpp"
 #include "edu_robot/hardware/can_gateway/can_communication_device.hpp"
 #include "edu_robot/hardware/can_gateway/motor_controller_hardware.hpp"
 #include "edu_robot/hardware/can_gateway/can/message_definition.hpp"
 #include "edu_robot/hardware/can_gateway/can/can_rx_data_endpoint.hpp"
+#include "edu_robot/hardware/can_gateway/can/can_request.hpp"
 #include "edu_robot/hardware/communicator_node.hpp"
+
+#include <edu_robot/executer.hpp>
+#include <edu_robot/event.hpp>
+
+#include <rclcpp/logging.hpp>
 
 #include <memory>
 #include <mutex>
@@ -19,16 +24,22 @@ using namespace std::chrono_literals;
 
 using hardware::can_gateway::CanCommunicationDevice;
 using hardware::can_gateway::can::CanRxDataEndPoint;
+using hardware::can_gateway::can::Request;
 
 CanGatewayShield::CanGatewayShield(char const* const can_device)
-  : processing::ProcessingComponentOutput<float>("can_gateway_shield")
-  , _communicator{
+  : _communicator{
       std::make_shared<Communicator>(
         std::make_shared<CanCommunicationDevice>(can_device, CanCommunicationDevice::CanType::CAN), 1ms),
       nullptr,
       nullptr
     }
 {
+  // Output for Measurements
+  createOutput<float>("system.voltage");
+  createOutput<float>("system.current");
+  createOutput<float>("system.temperature");
+  createOutput<Event>("event");
+
   // Configuring Diagnostic
   _clock = std::make_shared<rclcpp::Clock>();
   _diagnostic.voltage = std::make_shared<diagnostic::MeanDiagnostic<float, std::less<float>>>(
@@ -56,23 +67,33 @@ CanGatewayShield::CanGatewayShield(char const* const can_device)
 CanGatewayShield::CanGatewayShield(char const* const can_device_0, char const* const can_device_1, char const* const can_device_2)
   : CanGatewayShield(can_device_0)
 {
+  (void)can_device_1;
+  (void)can_device_2;
   // These two communicators are not part of this rx node!
-  _communicator[1] = std::make_shared<Communicator>(
-    std::make_shared<CanCommunicationDevice>(can_device_1, CanCommunicationDevice::CanType::CAN_FD), 1ms
-  );
-  _communicator[2] = std::make_shared<Communicator>(
-    std::make_shared<CanCommunicationDevice>(can_device_2, CanCommunicationDevice::CanType::CAN_FD), 1ms
-  );
+  //_communicator[1] = std::make_shared<Communicator>(
+  //  std::make_shared<CanCommunicationDevice>(can_device_1, CanCommunicationDevice::CanType::CAN_FD), 1ms
+  //);
+  //_communicator[2] = std::make_shared<Communicator>(
+  //  std::make_shared<CanCommunicationDevice>(can_device_2, CanCommunicationDevice::CanType::CAN_FD), 1ms
+  //);
 
   // Creating Data Endpoints for Measurements
   _communication_node->createRxDataEndPoint<CanRxDataEndPoint, can::message::power_management::Response>(
     0x580,
     std::bind(&CanGatewayShield::processPowerManagementBoardResponse, this, std::placeholders::_1)
   );
+  _communication_node->createRxDataEndPoint<CanRxDataEndPoint, can::message::power_management::ShutdownCommand>(
+    0x580,
+    [this](const message::RxMessageDataBuffer &){ 
+      output("event")->setValue(Event::SHUTDOWN);
+    }
+  );
   _communication_node->createRxDataEndPoint<CanRxDataEndPoint, can::message::can_gateway_shield::Response>(
     0x381,
     std::bind(&CanGatewayShield::processCanGatewayShieldResponse, this, std::placeholders::_1)
   );
+
+  initialize();
 }
 
 CanGatewayShield::~CanGatewayShield()
@@ -80,6 +101,26 @@ CanGatewayShield::~CanGatewayShield()
   disable();
   for (auto& executer : _executer) {
     executer->stop();
+  }
+}
+
+void CanGatewayShield::initialize()
+{
+  try {
+    auto request = Request::make_request_with_response<can::message::power_management::GetHardware>(
+      0x500, 0x580);
+    const auto got = _communication_node->sendRequest(std::move(request), 200ms);
+
+    const auto major = can::message::power_management::Hardware::major(got.response());
+    const auto minor = can::message::power_management::Hardware::minor(got.response());
+    const auto patch = can::message::power_management::Hardware::patch(got.response());
+
+    _hardware_version = {major, minor, patch};
+    RCLCPP_INFO(rclcpp::get_logger("CanGatewayShield"), "Hardware version: %d.%d.%d", major, minor, patch);
+  }
+  catch (...) {
+    // hardware version request failed --> fall back to 0.x.x hardware version
+    _hardware_version = {0, 0, 0};
   }
 }
 
@@ -111,14 +152,38 @@ void CanGatewayShield::processPowerManagementBoardResponse(const message::RxMess
     return;
   }
   if (Response::isCurrent(data)) {
+    // process system current measurement
     _status_report.current.mcu = Response::value(data);
+    output("system.current")->setValue(_status_report.current.mcu);
   }
   else if (Response::isVoltage(data)) {
+    // process system voltage
     _status_report.voltage.mcu = Response::value(data);
-    sendInputValue(_status_report.voltage.mcu);
+    output("system.voltage")->setValue(_status_report.voltage.mcu);
   }
   else {
     throw HardwareError(State::CAN_SOCKET_ERROR, "wrong message received");
+  }
+
+  // process status byte
+  if (_hardware_version[0] >= 1) {
+    // only read emergency stop state with hardware version 1.x.x and above
+    if (_emergency_stop_active == false && Response::isEmergencyStop(data)) {
+      output("event")->setValue(Event::EMERGENCY_STOP_PRESSED);
+      _emergency_stop_active = true;
+    }
+    else if (_emergency_stop_active && Response::isEmergencyStop(data) == false) {
+      output("event")->setValue(Event::EMERGENCY_STOP_RELEASED);
+      _emergency_stop_active = false;
+    }
+  }
+  if (_battery_empty == false && Response::isBatteryEmpty(data)) {
+    output("event")->setValue(Event::BATTERY_EMPTY);
+    _battery_empty = true;
+  }
+  else if (_battery_empty && Response::isBatteryEmpty(data) == false) {
+    output("event")->setValue(Event::BATTERY_NORMAL);
+    _battery_empty = false;
   }
 
   // Do Diagnostics
@@ -144,6 +209,7 @@ void CanGatewayShield::processCanGatewayShieldResponse(const message::RxMessageD
 
   std::scoped_lock lock(_mutex);
   _status_report.temperature = Response::temperature(data);
+  output("system.temperature")->setValue(_status_report.temperature);
 
   // Do Diagnostics
   const auto now = _clock->now();
@@ -186,6 +252,7 @@ diagnostic::Diagnostic CanGatewayShield::processDiagnosticsImpl()
   diagnostic.add(*_diagnostic.current);
   diagnostic.add(*_diagnostic.temperature);
   diagnostic.add(*_diagnostic.processing_dt);
+  diagnostic.add("emergency_stop", _emergency_stop_active, _emergency_stop_active ? diagnostic::Level::WARN : diagnostic::Level::OK);
 
   return diagnostic;
 }
