@@ -145,11 +145,11 @@ HardwareComponentFactory& HardwareComponentFactory::addSensorRing(
     }
   };
 
-  // Left ring → eduart-can0
-  add_ring_boards("eduart-can0", left_prefix, left_sensor_names, sensorring::board::Orientation::Left);
+  // Left ring → eduart-can1
+  add_ring_boards("eduart-can1", left_prefix, left_sensor_names, sensorring::board::Orientation::Left);
 
-  // Right ring → eduart-can1
-  add_ring_boards("eduart-can1", right_prefix, right_sensor_names, sensorring::board::Orientation::Right);
+  // Right ring → eduart-can0
+  add_ring_boards("eduart-can0", right_prefix, right_sensor_names, sensorring::board::Orientation::Right);
 
   sensorring::manager::ManagerParams params;
   _measurement_manager = std::make_shared<sensorring::manager::MeasurementManager>(params, factory);
