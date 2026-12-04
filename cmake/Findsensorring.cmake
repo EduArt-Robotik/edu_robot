@@ -7,6 +7,8 @@
 #   sensorring::sensorring
 
 include_guard(GLOBAL)
+set(_SENSORRING_MIN_VERSION 4.0.4)
+
 option(SENSORRING_USE_USBTINGO
   "Use USBTingo backend for edu_lib_sensorring"
   OFF
@@ -31,7 +33,7 @@ endif()
 
 # 2. Try an installed package
 if(NOT TARGET sensorring::sensorring)
-  find_package(sensorring 4.0.0 CONFIG QUIET)
+  find_package(sensorring ${_SENSORRING_MIN_VERSION} CONFIG QUIET)
 endif()
 
 
@@ -48,7 +50,7 @@ if(NOT TARGET sensorring::sensorring)
     FetchContent_Declare(
       sensorring_source
       URL
-      https://github.com/EduArt-Robotik/edu_lib_sensorring/archive/refs/tags/v4.0.0.zip
+      https://github.com/EduArt-Robotik/edu_lib_sensorring/archive/refs/tags/v${_SENSORRING_MIN_VERSION}.zip
     )
     FetchContent_MakeAvailable(sensorring_source)
     cmake_policy(POP)
