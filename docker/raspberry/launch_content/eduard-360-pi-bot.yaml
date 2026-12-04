@@ -28,7 +28,6 @@
         yaw: 1.5707963705062866
       publish_orientation_without_yaw_tf: true
       publish_tf: true
-    
     # TF2
     tf:
       base_frame: base_link
@@ -74,7 +73,7 @@
       timeout: 500 # ms
       input_filter_weight: 0.5
 
-    # TOF Sensors
+    # ToF orientation uses radians about the fixed X (roll), Y (pitch), and Z (yaw) axes.
     tof_sensor_ring_left:
       front:
         virtual_range_sensor: true
@@ -115,8 +114,8 @@
         transform:
           orientation:
             roll: 0.0
-            pitch: 1.570796327
-            yaw: 3.141592654
+            pitch: 4.71238898
+            yaw: 0.0
           translation:
             x: -0.17
             y: -0.063

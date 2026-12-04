@@ -45,20 +45,25 @@ void EduardV3::initialize(eduart::robot::HardwareComponentFactory& factory)
   constexpr eduart::robot::SensorRange::Parameter range_sensor_parameter{ 10.0 * M_PI / 180.0, 0.01, 5.0 };
 
   for (std::size_t i = 0; i < range_sensor_name.size(); ++i) {
+    // Range sensors are optional (e.g. virtual range sensors are enabled per ToF board via parameter).
+    if (factory.hardware().find(range_sensor_name.at(i)) == factory.hardware().end()) {
+      continue;
+    }
+
     auto range_sensor = std::make_shared<robot::SensorRange>(
-      range_sensor_name[i],
-      getFrameIdPrefix() + range_sensor_name[i],
+      range_sensor_name.at(i),
+      getFrameIdPrefix() + range_sensor_name.at(i),
       getFrameIdPrefix() + Robot::_parameter.tf.base_frame,
-      range_sensor_pose[i],
+      range_sensor_pose.at(i),
       range_sensor_parameter,
       *this,
-      factory.hardware().at(range_sensor_name[i])->cast<robot::SensorRange::SensorInterface>()
+      factory.hardware().at(range_sensor_name.at(i))->cast<robot::SensorRange::SensorInterface>()
     );
     registerSensor(range_sensor);
     range_sensor->output("range")->connect(
-      _collision_avoidance_component->input(get_port_name(range_sensor_name[i]))
+      _collision_avoidance_component->input(get_port_name(range_sensor_name.at(i)))
     );
-    factory.hardware().at(range_sensor_name[i])->cast<robot::SensorRange::SensorInterface>()->initialize(range_sensor_parameter);
+    factory.hardware().at(range_sensor_name.at(i))->cast<robot::SensorRange::SensorInterface>()->initialize(range_sensor_parameter);
   }
 
   // Point Cloud Sensors
