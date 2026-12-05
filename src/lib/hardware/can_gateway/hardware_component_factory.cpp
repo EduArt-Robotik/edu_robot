@@ -19,7 +19,7 @@
 #include <rclcpp/node.hpp>
 #include <rclcpp/logging.hpp>
 
-#include <tf2/LinearMath/Matrix3x3.h>
+#include <tf2/LinearMath/Matrix3x3.hpp>
 
 #include <memory>
 #include <stdexcept>
