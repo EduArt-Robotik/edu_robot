@@ -67,7 +67,7 @@ public:
   }
 
   Request sendRequest(Request&& request, const std::chrono::milliseconds timeout) {
-    auto future_response = _communicator->sendRequest(std::move(request));
+    auto future_response = _communicator->sendRequest(std::move(request), timeout);
     wait_for_future(future_response, timeout);
     return future_response.get();    
   }

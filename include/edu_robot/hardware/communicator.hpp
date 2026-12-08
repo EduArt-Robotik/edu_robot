@@ -78,12 +78,26 @@ class Communicator
 {
   using TaskSendingUart = std::packaged_task<void()>;
   using TaskReceiving = std::packaged_task<message::RxMessageDataBuffer()>;
+  using RequestDeadline = std::chrono::steady_clock::time_point;
+
+  struct PendingRequest
+  {
+    Request request;
+    std::promise<Request> feedback;
+    RequestDeadline deadline;
+  };
+
+  struct ScheduledSending
+  {
+    TaskSendingUart task;
+    RequestDeadline deadline;
+  };
 
 public:
   Communicator(std::shared_ptr<CommunicationDevice> device, const std::chrono::milliseconds wait_time_sending = 20ms);
   ~Communicator();
 
-  std::future<Request> sendRequest(Request request);
+  std::future<Request> sendRequest(Request request, std::chrono::milliseconds timeout);
   void registerRxDataEndpoint(std::shared_ptr<RxDataEndPoint> endpoint);
   message::RxMessageDataBuffer getRxBuffer();
 
@@ -101,14 +115,14 @@ private:
   std::mutex _mutex_rx_data_endpoint;
   std::atomic_bool _is_running;
   std::atomic_bool _new_incoming_requests;
-  std::queue<std::pair<Request, std::promise<Request>>> _incoming_requests;
-  std::queue<std::pair<std::pair<Request, std::promise<Request>>, std::future<void>>> _is_being_send;
-  std::list<std::pair<Request, std::promise<Request>>> _open_request;
+  std::queue<PendingRequest> _incoming_requests;
+  std::queue<std::pair<PendingRequest, std::future<void>>> _is_being_send;
+  std::list<PendingRequest> _open_request;
   std::vector<std::shared_ptr<RxDataEndPoint>> _rx_data_endpoint;
 
   // Sending Thread
   std::chrono::milliseconds _wait_time_after_sending;
-  std::queue<TaskSendingUart> _sending_in_progress;
+  std::queue<ScheduledSending> _sending_in_progress;
   std::mutex _mutex_sending_data;
   std::thread _tcp_sending_thread;
 

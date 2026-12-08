@@ -53,13 +53,14 @@ Communicator::~Communicator()
   _tcp_receiving_thread.join();  
 }
 
-std::future<Request> Communicator::sendRequest(Request request)
+std::future<Request> Communicator::sendRequest(Request request, const std::chrono::milliseconds timeout)
 {
   std::promise<Request> feedback;
   auto future = feedback.get_future();
   {
     std::lock_guard lock(_mutex_data_input);
-    _incoming_requests.emplace(std::move(request), std::move(feedback));
+    _incoming_requests.emplace(PendingRequest{
+      std::move(request), std::move(feedback), std::chrono::steady_clock::now() + timeout});
     _new_incoming_requests = true;
   }
 
@@ -102,6 +103,67 @@ void Communicator::processing()
 {
   while (_is_running) {
     auto start = std::chrono::system_clock::now();
+    const auto now = std::chrono::steady_clock::now();
+
+    const auto set_timeout = [](std::promise<Request>& feedback) {
+      feedback.set_exception(std::make_exception_ptr(
+        HardwareError(State::SHIELD_REQUEST_TIMEOUT, "Request Timeout!.")));
+    };
+
+    // Remove expired requests before they can be sent or matched to a response.
+    {
+      std::lock_guard lock(_mutex_data_input);
+      std::queue<PendingRequest> pending;
+      while (!_incoming_requests.empty()) {
+        auto request = std::move(_incoming_requests.front());
+        _incoming_requests.pop();
+        if (request.deadline <= now) {
+          set_timeout(request.feedback);
+        } else {
+          pending.emplace(std::move(request));
+        }
+      }
+      _incoming_requests.swap(pending);
+      _new_incoming_requests = !_incoming_requests.empty();
+    }
+
+    {
+      std::queue<std::pair<PendingRequest, std::future<void>>> pending;
+      while (!_is_being_send.empty()) {
+        auto request = std::move(_is_being_send.front());
+        _is_being_send.pop();
+        if (request.first.deadline <= now) {
+          set_timeout(request.first.feedback);
+        } else {
+          pending.emplace(std::move(request));
+        }
+      }
+      _is_being_send.swap(pending);
+    }
+
+    {
+      for (auto it = _open_request.begin(); it != _open_request.end();) {
+        if (it->deadline <= now) {
+          set_timeout(it->feedback);
+          it = _open_request.erase(it);
+        } else {
+          ++it;
+        }
+      }
+    }
+
+    {
+      std::lock_guard lock(_mutex_sending_data);
+      std::queue<ScheduledSending> pending;
+      while (!_sending_in_progress.empty()) {
+        auto sending = std::move(_sending_in_progress.front());
+        _sending_in_progress.pop();
+        if (sending.deadline > now) {
+          pending.emplace(std::move(sending));
+        }
+      }
+      _sending_in_progress.swap(pending);
+    }
 
     // Process New Input Requests
     if (_new_incoming_requests) {
@@ -110,13 +172,16 @@ void Communicator::processing()
       auto request = std::move(_incoming_requests.front());
       _incoming_requests.pop();
       // Add tx message to sending queue. The data pointer must not be changed as long the data will be sent. 
-      message::Byte const *const tx_buffer = request.first._request_message.data();
-      const std::size_t length = request.first._request_message.size();
-      TaskSendingUart task([this, tx_buffer, length]{
-        _device->send(tx_buffer, length);
+      auto tx_buffer = request.request._request_message;
+      const auto deadline = request.deadline;
+      TaskSendingUart task([this, tx_buffer = std::move(tx_buffer), deadline]{
+        if (std::chrono::steady_clock::now() >= deadline) {
+          throw HardwareError(State::SHIELD_REQUEST_TIMEOUT, "Request Timeout!.");
+        }
+        _device->send(tx_buffer.data(), tx_buffer.size());
       });
       auto future = task.get_future();
-      _sending_in_progress.emplace(std::move(task));
+      _sending_in_progress.emplace(ScheduledSending{std::move(task), deadline});
       _is_being_send.emplace(std::move(request), std::move(future));
       _new_incoming_requests = _incoming_requests.size() > 0;
     }
@@ -129,14 +194,17 @@ void Communicator::processing()
       _is_being_send.pop();
 
       try {
+        if (request.deadline <= std::chrono::steady_clock::now()) {
+          throw HardwareError(State::SHIELD_REQUEST_TIMEOUT, "Request Timeout!.");
+        }
         // If get doesn't throw an exception --> sending was ok.
         future.get();
         // Request was successfully sent to the shield.
-        request.first._state = Request::State::SENT;
+        request.request._state = Request::State::SENT;
 
-        if (request.first._response_search_pattern.empty()) {
+        if (request.request._response_search_pattern.empty()) {
           // no response search pattern available --> request is finished
-          request.second.set_value(std::move(request.first));
+          request.feedback.set_value(std::move(request.request));
         }
         else {
           // response search pattern available --> move request to open requests
@@ -145,7 +213,11 @@ void Communicator::processing()
       }
       catch (...) {
         // Forward exception to original requester.
-        request.second.set_exception(std::current_exception());
+        if (request.deadline <= std::chrono::steady_clock::now()) {
+          set_timeout(request.feedback);
+        } else {
+          request.feedback.set_exception(std::current_exception());
+        }
       }
     }
 
@@ -183,7 +255,13 @@ void Communicator::processing()
 
         // Check if received data matches to an open request.
         for (auto it =_open_request.begin(); it != _open_request.end();) {
-          const auto& search_pattern = it->first._response_search_pattern;
+          if (it->deadline <= std::chrono::steady_clock::now()) {
+            set_timeout(it->feedback);
+            it = _open_request.erase(it);
+            continue;
+          }
+
+          const auto& search_pattern = it->request._response_search_pattern;
 
           if (is_same(search_pattern, rx_buffer)) {
             // Found Corresponding Request
@@ -191,9 +269,9 @@ void Communicator::processing()
             it = _open_request.erase(it);
 
             // Add received message to request, update state and send it back to sender using promise.
-            request.first._state = Request::State::RECEIVED;
-            request.first._response_message = std::move(rx_buffer);
-            request.second.set_value(std::move(request.first));
+            request.request._state = Request::State::RECEIVED;
+            request.request._response_message = std::move(rx_buffer);
+            request.feedback.set_value(std::move(request.request));
             break;
           }
           // else
@@ -232,27 +310,28 @@ void Communicator::processSending(const std::chrono::milliseconds wait_time_afte
       now = std::chrono::system_clock::now();
     }       
 
-    // Check if data is available for sending.
-    bool sending_data_available;
-    {
-      std::lock_guard guard(_mutex_sending_data);
-      sending_data_available = _sending_in_progress.empty() == false;
-    }
-
-    if (sending_data_available == false) {
-      std::this_thread::sleep_for(1ms);
-      continue;      
-    }
-
     // Execute Task if Available
-    TaskSendingUart task;
+    ScheduledSending sending;
+    bool sending_data_available = false;
     {
       std::lock_guard guard(_mutex_sending_data);
-      task = std::move(_sending_in_progress.front());
-      _sending_in_progress.pop();
+      if (!_sending_in_progress.empty()) {
+        sending = std::move(_sending_in_progress.front());
+        _sending_in_progress.pop();
+        sending_data_available = true;
+      }
     }
 
-    task();
+    if (!sending_data_available) {
+      std::this_thread::sleep_for(1ms);
+      continue;
+    }
+
+    if (sending.deadline <= std::chrono::steady_clock::now()) {
+      continue;
+    }
+
+    sending.task();
     last_sending = std::chrono::system_clock::now();
   }
 }
